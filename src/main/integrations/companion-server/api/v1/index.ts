@@ -25,6 +25,7 @@ import {
   InvalidRepeatModeError,
   InvalidChangeVideoRequestError,
   InvalidVolumeError,
+  InvalidFadeDurationError,
   UnauthenticatedError,
   YouTubeMusicTimeOutError,
   YouTubeMusicUnavailableError
@@ -132,6 +133,20 @@ const CompanionServerAPIv1: FastifyPluginCallback<CompanionServerAPIv1Options> =
           }
 
           ytmView.webContents.send("remoteControl:execute", "setVolume", volume);
+          break;
+        }
+
+        case "fadeVolume": {
+          const { volume, durationMs } = commandRequest.data;
+          // Check if Volume is a number and between 0 and 100
+          if (isNaN(volume) || volume < 0 || volume > 100) {
+            throw new InvalidVolumeError(volume);
+          }
+          if (isNaN(durationMs) || durationMs < 0 || durationMs > 60000) {
+            throw new InvalidFadeDurationError(durationMs);
+          }
+
+          ytmView.webContents.send("remoteControl:execute", "fadeVolume", { volume, durationMs });
           break;
         }
 

@@ -25,6 +25,19 @@ export const APIV1CommandRequestBody = Type.Union([
     })
   }),
   Type.Object({
+    command: Type.Literal("fadeVolume"),
+    data: Type.Object({
+      volume: Type.Number({
+        minimum: 0,
+        maximum: 100
+      }),
+      durationMs: Type.Number({
+        minimum: 0,
+        maximum: 60000
+      })
+    })
+  }),
+  Type.Object({
     command: Type.Literal("mute")
   }),
   Type.Object({

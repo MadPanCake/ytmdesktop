@@ -3,6 +3,7 @@ import { RepeatMode } from "../../../player-state-store";
 
 const errorCodes = [
   "INVALID_VOLUME",
+  "INVALID_FADE_DURATION",
   "INVALID_REPEAT_MODE",
   "INVALID_SEEK_POSITION",
   "INVALID_QUEUE_INDEX",
@@ -19,6 +20,7 @@ const errorCodes = [
 
 // When adding an error make sure to include its code in the errorCodes array above so the API can return it to the client
 export const InvalidVolumeError = createError<[number]>("INVALID_VOLUME", "Volume '%s' is invalid", 400);
+export const InvalidFadeDurationError = createError<[number]>("INVALID_FADE_DURATION", "Fade duration '%s' is invalid", 400);
 export const InvalidRepeatModeError = createError<[RepeatMode]>("INVALID_REPEAT_MODE", "Repeat mode '%s' cannot be set", 400);
 export const InvalidPositionError = createError<[number]>("INVALID_SEEK_POSITION", "Seek position '%s' is invalid", 400);
 export const InvalidQueueIndexError = createError<[number]>("INVALID_QUEUE_INDEX", "'%s' is an invalid queue index for the current queue", 400);

@@ -470,6 +470,61 @@ window.addEventListener("load", async () => {
         break;
       }
 
+      case "fadeVolume": {
+        const targetVolume = Number(value?.volume);
+        const durationMs = Number(value?.durationMs);
+        if (isNaN(targetVolume) || targetVolume < 0 || targetVolume > 100 || isNaN(durationMs) || durationMs < 0 || durationMs > 60000) {
+          return;
+        }
+
+        (
+          await webFrame.executeJavaScript(`
+            (function(targetVolume, duration) {
+              const playerBar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
+              if (!playerBar || !playerBar.playerApi) {
+                return;
+              }
+
+              if (window.__YTMD_FADE_VOLUME_FRAME__) {
+                cancelAnimationFrame(window.__YTMD_FADE_VOLUME_FRAME__);
+              }
+
+              const playerApi = playerBar.playerApi;
+              const startVolume = playerApi.getVolume();
+              const clampedTargetVolume = Math.max(0, Math.min(100, targetVolume));
+              const safeDuration = Math.max(0, duration);
+              const startedAt = performance.now();
+
+              const setVolume = volume => {
+                const roundedVolume = Math.round(Math.max(0, Math.min(100, volume)));
+                playerApi.setVolume(roundedVolume);
+                window.__YTMD_HOOK__.ytmStore.dispatch({ type: 'SET_VOLUME', payload: roundedVolume });
+              };
+
+              if (safeDuration === 0 || startVolume === clampedTargetVolume) {
+                setVolume(clampedTargetVolume);
+                window.__YTMD_FADE_VOLUME_FRAME__ = null;
+                return;
+              }
+
+              const tick = now => {
+                const progress = Math.min((now - startedAt) / safeDuration, 1);
+                setVolume(startVolume + (clampedTargetVolume - startVolume) * progress);
+
+                if (progress < 1) {
+                  window.__YTMD_FADE_VOLUME_FRAME__ = requestAnimationFrame(tick);
+                } else {
+                  window.__YTMD_FADE_VOLUME_FRAME__ = null;
+                }
+              };
+
+              window.__YTMD_FADE_VOLUME_FRAME__ = requestAnimationFrame(tick);
+            })
+          `)
+        )(targetVolume, durationMs);
+        break;
+      }
+
       case "mute":
         (
           await webFrame.executeJavaScript(`
