@@ -493,30 +493,37 @@ window.addEventListener("load", async () => {
               const volumeSlider = document.querySelector("ytmusic-app-layout>ytmusic-player-bar #volume-slider") || document.querySelector("#volume-slider");
               const uiVolumeOffset = 30;
               const clampVolume = volume => Math.max(0, Math.min(100, volume));
-              const toRawVolume = volume => clampVolume(volume - uiVolumeOffset);
+              const toRawVolume = volume => {
+                const uiVolume = clampVolume(volume);
+                return uiVolume <= 50 ? uiVolume * 0.4 : uiVolume - uiVolumeOffset;
+              };
               const startRawVolume = playerApi.getVolume();
               const sliderVolume = Number(volumeSlider?.value ?? volumeSlider?.getAttribute?.("aria-valuenow"));
               const startUiVolume = Number.isFinite(sliderVolume) ? clampVolume(sliderVolume) : clampVolume(startRawVolume + uiVolumeOffset);
               const targetUiVolume = clampVolume(targetVolume);
+              const targetRawVolume = toRawVolume(targetUiVolume);
               const safeDuration = Math.max(0, duration);
               const startedAt = performance.now();
 
-              const setVolume = uiVolume => {
+              const setVolume = (uiVolume, rawVolume) => {
                 const roundedUiVolume = Math.round(clampVolume(uiVolume));
-                const roundedRawVolume = Math.round(toRawVolume(roundedUiVolume));
+                const roundedRawVolume = Math.round(clampVolume(rawVolume));
                 playerApi.setVolume(roundedRawVolume);
                 window.__YTMD_HOOK__.ytmStore.dispatch({ type: 'SET_VOLUME', payload: roundedUiVolume });
               };
 
               if (safeDuration === 0 || startUiVolume === targetUiVolume) {
-                setVolume(targetUiVolume);
+                setVolume(targetUiVolume, targetRawVolume);
                 window.__YTMD_FADE_VOLUME_FRAME__ = null;
                 return;
               }
 
               const tick = now => {
                 const progress = Math.min((now - startedAt) / safeDuration, 1);
-                setVolume(startUiVolume + (targetUiVolume - startUiVolume) * progress);
+                setVolume(
+                  startUiVolume + (targetUiVolume - startUiVolume) * progress,
+                  startRawVolume + (targetRawVolume - startRawVolume) * progress,
+                );
 
                 if (progress < 1) {
                   window.__YTMD_FADE_VOLUME_FRAME__ = requestAnimationFrame(tick);
