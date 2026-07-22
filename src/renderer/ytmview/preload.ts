@@ -425,50 +425,40 @@ window.addEventListener("load", async () => {
       }
 
       case "volumeUp": {
-        const currentVolumeUp: number = (
+        (
           await webFrame.executeJavaScript(`
             (function() {
-              return document.querySelector("ytmusic-app-layout>ytmusic-player-bar").playerApi.getVolume();
+              const playerBar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
+              const volumeSlider = playerBar?.querySelector("#volume-slider");
+              if (!volumeSlider) return;
+              if (window.__YTMD_FADE_VOLUME_FRAME__) {
+                cancelAnimationFrame(window.__YTMD_FADE_VOLUME_FRAME__);
+                window.__YTMD_FADE_VOLUME_FRAME__ = null;
+              }
+              volumeSlider.value = Math.min(100, Number(volumeSlider.value) + 10);
+              volumeSlider.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
             })
           `)
         )();
-
-        let newVolumeUp = currentVolumeUp + 10;
-        if (currentVolumeUp > 100) {
-          newVolumeUp = 100;
-        }
-        (
-          await webFrame.executeJavaScript(`
-            (function(newVolumeUp) {
-              document.querySelector("ytmusic-app-layout>ytmusic-player-bar").playerApi.setVolume(newVolumeUp);
-              window.__YTMD_HOOK__.ytmStore.dispatch({ type: 'SET_VOLUME', payload: newVolumeUp });
-            })
-          `)
-        )(newVolumeUp);
         break;
       }
 
       case "volumeDown": {
-        const currentVolumeDown: number = (
+        (
           await webFrame.executeJavaScript(`
             (function() {
-              return document.querySelector("ytmusic-app-layout>ytmusic-player-bar").playerApi.getVolume();
+              const playerBar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
+              const volumeSlider = playerBar?.querySelector("#volume-slider");
+              if (!volumeSlider) return;
+              if (window.__YTMD_FADE_VOLUME_FRAME__) {
+                cancelAnimationFrame(window.__YTMD_FADE_VOLUME_FRAME__);
+                window.__YTMD_FADE_VOLUME_FRAME__ = null;
+              }
+              volumeSlider.value = Math.max(0, Number(volumeSlider.value) - 10);
+              volumeSlider.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
             })
           `)
         )();
-
-        let newVolumeDown = currentVolumeDown - 10;
-        if (currentVolumeDown < 0) {
-          newVolumeDown = 0;
-        }
-        (
-          await webFrame.executeJavaScript(`
-            (function(newVolumeDown) {
-              document.querySelector("ytmusic-app-layout>ytmusic-player-bar").playerApi.setVolume(newVolumeDown);
-              window.__YTMD_HOOK__.ytmStore.dispatch({ type: 'SET_VOLUME', payload: newVolumeDown });
-            })
-          `)
-        )(newVolumeDown);
         break;
       }
 
@@ -482,8 +472,15 @@ window.addEventListener("load", async () => {
         (
           await webFrame.executeJavaScript(`
             (function(valueInt) {
-              document.querySelector("ytmusic-app-layout>ytmusic-player-bar").playerApi.setVolume(valueInt);
-              window.__YTMD_HOOK__.ytmStore.dispatch({ type: 'SET_VOLUME', payload: valueInt });
+              const playerBar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
+              const volumeSlider = playerBar?.querySelector("#volume-slider");
+              if (!volumeSlider) return;
+              if (window.__YTMD_FADE_VOLUME_FRAME__) {
+                cancelAnimationFrame(window.__YTMD_FADE_VOLUME_FRAME__);
+                window.__YTMD_FADE_VOLUME_FRAME__ = null;
+              }
+              volumeSlider.value = valueInt;
+              volumeSlider.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
             })
           `)
         )(valueInt);
@@ -509,41 +506,35 @@ window.addEventListener("load", async () => {
                 cancelAnimationFrame(window.__YTMD_FADE_VOLUME_FRAME__);
               }
 
-              const playerApi = playerBar.playerApi;
-              const volumeSlider = document.querySelector("ytmusic-app-layout>ytmusic-player-bar #volume-slider") || document.querySelector("#volume-slider");
-              const uiVolumeOffset = 30;
+              const volumeSlider = playerBar.querySelector("#volume-slider");
+              if (!volumeSlider) {
+                return;
+              }
+
               const clampVolume = volume => Math.max(0, Math.min(100, volume));
-              const toRawVolume = volume => {
-                const uiVolume = clampVolume(volume);
-                return uiVolume <= 50 ? uiVolume * 0.4 : uiVolume - uiVolumeOffset;
-              };
-              const startRawVolume = playerApi.getVolume();
-              const sliderVolume = Number(volumeSlider?.value ?? volumeSlider?.getAttribute?.("aria-valuenow"));
-              const startUiVolume = Number.isFinite(sliderVolume) ? clampVolume(sliderVolume) : clampVolume(startRawVolume + uiVolumeOffset);
+              const startUiVolume = clampVolume(Number(volumeSlider.value));
               const targetUiVolume = clampVolume(targetVolume);
-              const targetRawVolume = toRawVolume(targetUiVolume);
               const safeDuration = Math.max(0, duration);
               const startedAt = performance.now();
+              let lastRoundedVolume = null;
 
-              const setVolume = (uiVolume, rawVolume) => {
+              const setVolume = uiVolume => {
                 const roundedUiVolume = Math.round(clampVolume(uiVolume));
-                const roundedRawVolume = Math.round(clampVolume(rawVolume));
-                playerApi.setVolume(roundedRawVolume);
-                window.__YTMD_HOOK__.ytmStore.dispatch({ type: 'SET_VOLUME', payload: roundedUiVolume });
+                if (roundedUiVolume === lastRoundedVolume) return;
+                lastRoundedVolume = roundedUiVolume;
+                volumeSlider.value = roundedUiVolume;
+                volumeSlider.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
               };
 
               if (safeDuration === 0 || startUiVolume === targetUiVolume) {
-                setVolume(targetUiVolume, targetRawVolume);
+                setVolume(targetUiVolume);
                 window.__YTMD_FADE_VOLUME_FRAME__ = null;
                 return;
               }
 
               const tick = now => {
                 const progress = Math.min((now - startedAt) / safeDuration, 1);
-                setVolume(
-                  startUiVolume + (targetUiVolume - startUiVolume) * progress,
-                  startRawVolume + (targetRawVolume - startRawVolume) * progress,
-                );
+                setVolume(startUiVolume + (targetUiVolume - startUiVolume) * progress);
 
                 if (progress < 1) {
                   window.__YTMD_FADE_VOLUME_FRAME__ = requestAnimationFrame(tick);
