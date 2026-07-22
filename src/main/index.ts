@@ -361,7 +361,9 @@ const store = new Conf<StoreSchema>({
       continueWhereYouLeftOffPaused: true,
       enableSpeakerFill: false,
       progressInTaskbar: false,
-      ratioVolume: false
+      ratioVolume: false,
+      smoothPauseFadeMs: 280,
+      smoothPlayFadeMs: 340
     },
     integrations: {
       companionServerEnabled: false,

@@ -53,6 +53,8 @@ const continueWhereYouLeftOffPaused = ref<boolean>(playback.continueWhereYouLeft
 const enableSpeakerFill = ref<boolean>(playback.enableSpeakerFill);
 const progressInTaskbar = ref<boolean>(playback.progressInTaskbar);
 const ratioVolume = ref<boolean>(playback.ratioVolume);
+const smoothPauseFadeMs = ref<number>(playback.smoothPauseFadeMs ?? 280);
+const smoothPlayFadeMs = ref<number>(playback.smoothPlayFadeMs ?? 340);
 
 const companionServerEnabled = ref<boolean>(integrations.companionServerEnabled);
 const companionServerAuthTokens = ref<AuthToken[]>(
@@ -91,6 +93,8 @@ store.onDidAnyChange(async newState => {
   enableSpeakerFill.value = newState.playback.enableSpeakerFill;
   progressInTaskbar.value = newState.playback.progressInTaskbar;
   ratioVolume.value = newState.playback.ratioVolume;
+  smoothPauseFadeMs.value = newState.playback.smoothPauseFadeMs;
+  smoothPlayFadeMs.value = newState.playback.smoothPlayFadeMs;
 
   companionServerEnabled.value = newState.integrations.companionServerEnabled;
   companionServerAuthTokens.value = safeStorageAvailable.value
@@ -164,6 +168,8 @@ async function settingsChanged() {
   store.set("playback.progressInTaskbar", progressInTaskbar.value);
   store.set("playback.enableSpeakerFill", enableSpeakerFill.value);
   store.set("playback.ratioVolume", ratioVolume.value);
+  store.set("playback.smoothPauseFadeMs", Number(smoothPauseFadeMs.value));
+  store.set("playback.smoothPlayFadeMs", Number(smoothPlayFadeMs.value));
 
   store.set("integrations.companionServerEnabled", companionServerEnabled.value);
   store.set("integrations.companionServerCORSWildcardEnabled", companionServerCORSWildcardEnabled.value);
@@ -338,6 +344,26 @@ window.ytmd.handleUpdateDownloaded(() => {
           <YTMDSetting v-model="progressInTaskbar" type="checkbox" name="Show track progress on taskbar" @change="settingsChanged" />
           <YTMDSetting v-model="enableSpeakerFill" type="checkbox" restart-required name="Enable speaker fill" @change="settingChangedRequiresRestart" />
           <YTMDSetting v-model="ratioVolume" type="checkbox" name="Ratio volume" @change="settingsChanged" />
+          <YTMDSetting
+            v-model="smoothPauseFadeMs"
+            type="range"
+            min="50"
+            max="1000"
+            step="10"
+            name="Pause fade (ms)"
+            description="Fade-out duration before playback pauses"
+            @change="settingsChanged"
+          />
+          <YTMDSetting
+            v-model="smoothPlayFadeMs"
+            type="range"
+            min="50"
+            max="1000"
+            step="10"
+            name="Play fade (ms)"
+            description="Fade-in duration after playback resumes"
+            @change="settingsChanged"
+          />
         </div>
 
         <div v-if="currentTab === 4" class="integrations-tab">

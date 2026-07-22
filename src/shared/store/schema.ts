@@ -28,6 +28,8 @@ export type StoreSchema = {
     enableSpeakerFill: boolean;
     progressInTaskbar: boolean;
     ratioVolume: boolean;
+    smoothPauseFadeMs: number;
+    smoothPlayFadeMs: number;
   };
   integrations: {
     companionServerEnabled: boolean;

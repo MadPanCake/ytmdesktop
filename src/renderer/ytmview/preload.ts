@@ -17,6 +17,7 @@ import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw"
 import getPlaylistsScript from "./scripts/getplaylists.script?raw";
 import toggleLikeScript from "./scripts/togglelike.script?raw";
 import toggleDislikeScript from "./scripts/toggledislike.script?raw";
+import smoothPlaybackScript from "./scripts/smoothplayback.script?raw";
 
 const store = new Store<StoreSchema>();
 
@@ -174,6 +175,24 @@ async function hookPlayerApiEvents() {
   (await webFrame.executeJavaScript(hookPlayerApiEventsScript))();
 }
 
+async function installSmoothPlayback() {
+  const playback = await store.get("playback");
+  (await webFrame.executeJavaScript(smoothPlaybackScript))(playback.smoothPauseFadeMs ?? 280, playback.smoothPlayFadeMs ?? 340);
+}
+
+async function updateSmoothPlaybackDurations(pauseFadeMs: number, playFadeMs: number) {
+  (
+    await webFrame.executeJavaScript(`
+      (function(pauseFadeMs, playFadeMs) {
+        if (window.__YTMD_SMOOTH_PLAYBACK_CONFIG__) {
+          window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.pauseFadeMs = pauseFadeMs;
+          window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.playFadeMs = playFadeMs;
+        }
+      })
+    `)
+  )(pauseFadeMs, playFadeMs);
+}
+
 function overrideHistoryButtonDisplay() {
   // @ts-expect-error Style is reported as readonly but this still works
   document.querySelector<HTMLElement>("#history-link .history-button").style = "display: inline-block !important;";
@@ -275,6 +294,7 @@ window.addEventListener("load", async () => {
   createKeyboardNavigation();
   await createAdditionalPlayerBarControls();
   await hideChromecastButton();
+  await installSmoothPlayback();
   await hookPlayerApiEvents();
   overrideHistoryButtonDisplay();
 
@@ -667,7 +687,7 @@ window.addEventListener("load", async () => {
     ipcRenderer.send(`ytmView:getPlaylists:response:${requestId}`, playlists);
   });
 
-  store.onDidAnyChange(newState => {
+  store.onDidAnyChange(async (newState, oldState) => {
     if (newState.appearance.alwaysShowVolumeSlider) {
       const volumeSlider = document.querySelector("#volume-slider");
       if (!volumeSlider.classList.contains("ytmd-persist-volume-slider")) {
@@ -678,6 +698,13 @@ window.addEventListener("load", async () => {
       if (volumeSlider.classList.contains("ytmd-persist-volume-slider")) {
         volumeSlider.classList.remove("ytmd-persist-volume-slider");
       }
+    }
+
+    if (
+      newState.playback.smoothPauseFadeMs !== oldState.playback.smoothPauseFadeMs ||
+      newState.playback.smoothPlayFadeMs !== oldState.playback.smoothPlayFadeMs
+    ) {
+      await updateSmoothPlaybackDurations(newState.playback.smoothPauseFadeMs, newState.playback.smoothPlayFadeMs);
     }
   });
 
