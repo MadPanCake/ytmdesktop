@@ -177,20 +177,27 @@ async function hookPlayerApiEvents() {
 
 async function installSmoothPlayback() {
   const playback = await store.get("playback");
-  (await webFrame.executeJavaScript(smoothPlaybackScript))(playback.smoothPauseFadeMs ?? 280, playback.smoothPlayFadeMs ?? 340);
+  (await webFrame.executeJavaScript(smoothPlaybackScript))(
+    playback.smoothPauseFadeMs ?? 280,
+    playback.smoothPlayFadeMs ?? 340,
+    playback.smoothPauseFadeGamma ?? 0.5,
+    playback.smoothPlayFadeGamma ?? 0.5
+  );
 }
 
-async function updateSmoothPlaybackDurations(pauseFadeMs: number, playFadeMs: number) {
+async function updateSmoothPlaybackConfig(pauseFadeMs: number, playFadeMs: number, pauseFadeGamma: number, playFadeGamma: number) {
   (
     await webFrame.executeJavaScript(`
-      (function(pauseFadeMs, playFadeMs) {
+      (function(pauseFadeMs, playFadeMs, pauseFadeGamma, playFadeGamma) {
         if (window.__YTMD_SMOOTH_PLAYBACK_CONFIG__) {
           window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.pauseFadeMs = pauseFadeMs;
           window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.playFadeMs = playFadeMs;
+          window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.pauseFadeGamma = pauseFadeGamma;
+          window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.playFadeGamma = playFadeGamma;
         }
       })
     `)
-  )(pauseFadeMs, playFadeMs);
+  )(pauseFadeMs, playFadeMs, pauseFadeGamma, playFadeGamma);
 }
 
 function overrideHistoryButtonDisplay() {
@@ -483,7 +490,7 @@ window.addEventListener("load", async () => {
               volumeSlider.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
             })
           `)
-        )(valueInt);
+        )(valueInt === 0 ? 0 : Math.max(5, valueInt));
         break;
       }
 
@@ -513,7 +520,7 @@ window.addEventListener("load", async () => {
 
               const clampVolume = volume => Math.max(0, Math.min(100, volume));
               const startUiVolume = clampVolume(Number(volumeSlider.value));
-              const targetUiVolume = clampVolume(targetVolume);
+              const targetUiVolume = targetVolume === 0 ? 0 : clampVolume(Math.max(5, targetVolume));
               const safeDuration = Math.max(0, duration);
               const startedAt = performance.now();
               let lastRoundedVolume = null;
@@ -693,9 +700,16 @@ window.addEventListener("load", async () => {
 
     if (
       newState.playback.smoothPauseFadeMs !== oldState.playback.smoothPauseFadeMs ||
-      newState.playback.smoothPlayFadeMs !== oldState.playback.smoothPlayFadeMs
+      newState.playback.smoothPlayFadeMs !== oldState.playback.smoothPlayFadeMs ||
+      newState.playback.smoothPauseFadeGamma !== oldState.playback.smoothPauseFadeGamma ||
+      newState.playback.smoothPlayFadeGamma !== oldState.playback.smoothPlayFadeGamma
     ) {
-      await updateSmoothPlaybackDurations(newState.playback.smoothPauseFadeMs, newState.playback.smoothPlayFadeMs);
+      await updateSmoothPlaybackConfig(
+        newState.playback.smoothPauseFadeMs,
+        newState.playback.smoothPlayFadeMs,
+        newState.playback.smoothPauseFadeGamma,
+        newState.playback.smoothPlayFadeGamma
+      );
     }
   });
 

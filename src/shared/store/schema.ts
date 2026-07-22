@@ -30,6 +30,8 @@ export type StoreSchema = {
     ratioVolume: boolean;
     smoothPauseFadeMs: number;
     smoothPlayFadeMs: number;
+    smoothPauseFadeGamma: number;
+    smoothPlayFadeGamma: number;
   };
   integrations: {
     companionServerEnabled: boolean;

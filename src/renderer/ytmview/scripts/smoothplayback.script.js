@@ -1,4 +1,4 @@
-(function (configuredPauseFadeMs, configuredPlayFadeMs) {
+(function (configuredPauseFadeMs, configuredPlayFadeMs, configuredPauseFadeGamma, configuredPlayFadeGamma) {
   const playerBar = document.querySelector('ytmusic-app-layout>ytmusic-player-bar');
   const playerApi = playerBar?.playerApi;
 
@@ -8,9 +8,15 @@
     const numericDuration = Number(duration);
     return Number.isFinite(numericDuration) ? Math.max(50, Math.min(1000, numericDuration)) : fallback;
   };
+  const clampGamma = (gamma, fallback) => {
+    const numericGamma = Number(gamma);
+    return Number.isFinite(numericGamma) ? Math.max(0.2, Math.min(3, numericGamma)) : fallback;
+  };
   window.__YTMD_SMOOTH_PLAYBACK_CONFIG__ = {
     pauseFadeMs: clampDuration(configuredPauseFadeMs, 280),
-    playFadeMs: clampDuration(configuredPlayFadeMs, 340)
+    playFadeMs: clampDuration(configuredPlayFadeMs, 340),
+    pauseFadeGamma: clampGamma(configuredPauseFadeGamma, 0.5),
+    playFadeGamma: clampGamma(configuredPlayFadeGamma, 0.5)
   };
 
   const pauseSettleMs = 20;
@@ -68,9 +74,21 @@
     return now;
   }
 
-  function rampGain(graph, target, durationMs) {
+  function rampGain(graph, target, durationMs, gamma) {
     const now = cancelGainAutomation(graph);
-    graph.gain.gain.linearRampToValueAtTime(target, now + durationMs / 1000);
+    const start = graph.gain.gain.value;
+    const safeGamma = clampGamma(gamma, 0.5);
+    const sampleCount = Math.max(32, Math.min(256, Math.ceil(durationMs / 4)));
+    const curve = new Float32Array(sampleCount);
+
+    for (let index = 0; index < sampleCount; index++) {
+      const progress = index / (sampleCount - 1);
+      curve[index] = target >= start
+        ? start + (target - start) * progress ** safeGamma
+        : target + (start - target) * (1 - progress) ** safeGamma;
+    }
+
+    graph.gain.gain.setValueCurveAtTime(curve, now, durationMs / 1000);
   }
 
   function resumeContext(graph) {
@@ -88,7 +106,7 @@
 
     const pauseFadeMs = clampDuration(window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.pauseFadeMs, 280);
     resumeContext(graph);
-    rampGain(graph, 0, pauseFadeMs);
+    rampGain(graph, 0, pauseFadeMs, window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.pauseFadeGamma);
 
     pauseTimeout = setTimeout(() => {
       pauseTimeout = null;
@@ -114,7 +132,7 @@
     graph.gain.gain.setValueAtTime(0, now);
 
     const result = originalPlayVideo(...args);
-    rampGain(graph, 1, playFadeMs);
+    rampGain(graph, 1, playFadeMs, window.__YTMD_SMOOTH_PLAYBACK_CONFIG__.playFadeGamma);
     return result;
   };
 

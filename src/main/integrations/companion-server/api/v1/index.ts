@@ -508,7 +508,7 @@ const CompanionServerAPIv1: FastifyPluginCallback<CompanionServerAPIv1Options> =
       config: {
         rateLimit: {
           hook: "preHandler",
-          max: 2,
+          max: 15,
           timeWindow: 1000 * 1,
           keyGenerator: request => {
             return request.authId || request.ip;

@@ -55,6 +55,8 @@ const progressInTaskbar = ref<boolean>(playback.progressInTaskbar);
 const ratioVolume = ref<boolean>(playback.ratioVolume);
 const smoothPauseFadeMs = ref<number>(playback.smoothPauseFadeMs ?? 280);
 const smoothPlayFadeMs = ref<number>(playback.smoothPlayFadeMs ?? 340);
+const smoothPauseFadeGamma = ref<number>(playback.smoothPauseFadeGamma ?? 0.5);
+const smoothPlayFadeGamma = ref<number>(playback.smoothPlayFadeGamma ?? 0.5);
 
 const companionServerEnabled = ref<boolean>(integrations.companionServerEnabled);
 const companionServerAuthTokens = ref<AuthToken[]>(
@@ -95,6 +97,8 @@ store.onDidAnyChange(async newState => {
   ratioVolume.value = newState.playback.ratioVolume;
   smoothPauseFadeMs.value = newState.playback.smoothPauseFadeMs;
   smoothPlayFadeMs.value = newState.playback.smoothPlayFadeMs;
+  smoothPauseFadeGamma.value = newState.playback.smoothPauseFadeGamma;
+  smoothPlayFadeGamma.value = newState.playback.smoothPlayFadeGamma;
 
   companionServerEnabled.value = newState.integrations.companionServerEnabled;
   companionServerAuthTokens.value = safeStorageAvailable.value
@@ -170,6 +174,8 @@ async function settingsChanged() {
   store.set("playback.ratioVolume", ratioVolume.value);
   store.set("playback.smoothPauseFadeMs", Number(smoothPauseFadeMs.value));
   store.set("playback.smoothPlayFadeMs", Number(smoothPlayFadeMs.value));
+  store.set("playback.smoothPauseFadeGamma", Number(smoothPauseFadeGamma.value));
+  store.set("playback.smoothPlayFadeGamma", Number(smoothPlayFadeGamma.value));
 
   store.set("integrations.companionServerEnabled", companionServerEnabled.value);
   store.set("integrations.companionServerCORSWildcardEnabled", companionServerCORSWildcardEnabled.value);
@@ -362,6 +368,26 @@ window.ytmd.handleUpdateDownloaded(() => {
             step="10"
             name="Play fade (ms)"
             description="Fade-in duration after playback resumes"
+            @change="settingsChanged"
+          />
+          <YTMDSetting
+            v-model="smoothPauseFadeGamma"
+            type="range"
+            min="0.2"
+            max="3"
+            step="0.05"
+            name="Pause fade gamma"
+            description="Fade-out curve: below 1 keeps the audible transition wider; 1 is linear"
+            @change="settingsChanged"
+          />
+          <YTMDSetting
+            v-model="smoothPlayFadeGamma"
+            type="range"
+            min="0.2"
+            max="3"
+            step="0.05"
+            name="Play fade gamma"
+            description="Fade-in curve: below 1 keeps the audible transition wider; 1 is linear"
             @change="settingsChanged"
           />
         </div>

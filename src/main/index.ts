@@ -363,7 +363,9 @@ const store = new Conf<StoreSchema>({
       progressInTaskbar: false,
       ratioVolume: false,
       smoothPauseFadeMs: 280,
-      smoothPlayFadeMs: 340
+      smoothPlayFadeMs: 340,
+      smoothPauseFadeGamma: 0.5,
+      smoothPlayFadeGamma: 0.5
     },
     integrations: {
       companionServerEnabled: false,
